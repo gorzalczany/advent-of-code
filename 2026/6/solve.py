@@ -38,7 +38,7 @@ class Graph:
 
                     
     def BFS(self, start) -> dict:
-        """Returns {node: shortest_distance} from start to all reachable nodes in O(N)."""
+        """Returns {node: shortest_distance} from start to all reachable nodes"""
         distances = {start: 0}
         queue = Queue()
         queue.put(start)
@@ -52,35 +52,53 @@ class Graph:
                     queue.put(nxt)
         return distances
     
-    def _walk_to_adjacent_corner(self, start_corner):
-        """Walks along one border edge from start_corner to the next corner, returning (corner, distance)."""
-        prev, curr = start_corner, self.graph[start_corner][0]
-        steps = 1
-        while len(self.graph[curr]) != 2:
+    def _walk_border(self, origin, first_neighbor, step: Vec2D, grid_coords: dict):
+        """Walks along one border edge from origin to the next corner, assigning Vec2D steps."""
+        prev, curr = origin, first_neighbor
+        pos = step
+        while True:
+            grid_coords[curr] = pos
+            if len(self.graph[curr]) == 2:  # Reached the next corner
+                break
             nxt = next(w for w in self.graph[curr] if w != prev and len(self.graph[w]) <= 3)
             prev, curr = curr, nxt
-            steps += 1
-        return curr, steps
-
+            pos = pos + step
+            
     def build_grid_coords(self) -> dict:
-        """Constructs {node: Vec2D with (0, 0) origin."""
-        c00 = self.get_corners()[0]
-        c0C, cols_minus_1 = self._walk_to_adjacent_corner(c00)
+        """Constructs {node: Vec2D(x, y)} with (0, 0) origin via BFS."""
+        origin = self.get_corners()[0]
+        nbr_x, nbr_y = self.graph[origin]
 
-        dist_00 = self.BFS(c00)
-        dist_0C = self.BFS(c0C)
+        grid_coords = {origin: Vec2D(0, 0)}
+        self._walk_border(origin, nbr_x, Vec2D(1, 0), grid_coords)
+        self._walk_border(origin, nbr_y, Vec2D(0, 1), grid_coords)
 
-        rc_map = {}
-        for node in self.graph:
-            d00 = dist_00[node]
-            d0C = dist_0C[node]
-            y = (d00 + d0C - cols_minus_1) // 2  # row -> Cartesian y
-            x = d00 - y                          # col -> Cartesian x
-            rc_map[node] = Vec2D(x, y)
+        queue = Queue()
+        for placed_node in grid_coords:
+            queue.put(placed_node)
 
-        return rc_map
+        while not queue.empty():
+            current_node = queue.get()
+            for unplaced_neighbor in self.graph[current_node]:
+                if unplaced_neighbor in grid_coords:
+                    continue
 
+                other_placed_neighbors = [
+                    nbr for nbr in self.graph[unplaced_neighbor]
+                    if nbr in grid_coords and nbr != current_node
+                ]
+                if other_placed_neighbors:
+                    first_pos = grid_coords[current_node]
+                    second_pos = grid_coords[other_placed_neighbors[0]]
+                    grid_coords[unplaced_neighbor] = Vec2D(
+                        max(first_pos.x, second_pos.x),
+                        max(first_pos.y, second_pos.y),
+                    )
+                    queue.put(unplaced_neighbor)
 
+        return grid_coords
+    
+    
 def get_middle(g: Graph):
     corners = g.get_corners()
     # compute distances from each of the 4 corners
