@@ -1,10 +1,29 @@
 #!/usr/bin/python3
 """AOC 6th day."""
 import sys
-import numpy as np
 from collections import defaultdict
 from queue import Queue 
-from skimage.transform import AffineTransform
+
+class Vec2D:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __add__(self, other):
+        return Vec2D(self.x + other.x, self.y + other.y)
+
+    def __sub__(self, other):
+        return Vec2D(self.x - other.x, self.y - other.y)
+
+    def __mul__(self, scalar):
+        return Vec2D(self.x * scalar, self.y * scalar)
+
+    def cross(self, other):
+        """2D cross product (determinant of 2x2 matrix)."""
+        return self.x * other.y - self.y * other.x
+
+    def __repr__(self):
+        return f"({int(self.x)}, {int(self.y)})"
 
 class Graph:
     def __init__(self):
@@ -44,7 +63,7 @@ class Graph:
         return curr, steps
 
     def build_grid_coords(self) -> dict:
-        """Constructs {node: (row, col)} with 0.0 origin."""
+        """Constructs {node: Vec2D with (0, 0) origin."""
         c00 = self.get_corners()[0]
         c0C, cols_minus_1 = self._walk_to_adjacent_corner(c00)
 
@@ -55,9 +74,9 @@ class Graph:
         for node in self.graph:
             d00 = dist_00[node]
             d0C = dist_0C[node]
-            r = (d00 + d0C - cols_minus_1) // 2
-            c = d00 - r
-            rc_map[node] = (r, c)
+            y = (d00 + d0C - cols_minus_1) // 2  # row -> Cartesian y
+            x = d00 - y                          # col -> Cartesian x
+            rc_map[node] = Vec2D(x, y)
 
         return rc_map
 
@@ -72,23 +91,28 @@ def get_middle(g: Graph):
         if len(set(distances)) == 1: # distances to the light are equal
             return light
         
-def transform(grid_coords, known_coords):
-    keys = list(known_coords.keys())
-    src = np.array([grid_coords[k] for k in keys], dtype=float)
-    dst = np.array([known_coords[k] for k in keys], dtype=float)
+def transform(grid_coords, known_coords: dict):
+    # wX - position in target "world" coordinates
+    # gX - position in grid coordinates relative to (0, 0)
+    (k0, w0), (k1, w1), (k2, w2) = list(known_coords.items())
+    g0, g1, g2 = grid_coords[k0], grid_coords[k1], grid_coords[k2]
 
-    tform = AffineTransform()
-    tform.estimate(src, dst)
+    dg1, dg2 = g1 - g0, g2 - g0
+    dw1, dw2 = w1 - w0, w2 - w0
 
-    nodes = list(grid_coords.keys())
-    all_src = np.array([grid_coords[n] for n in nodes], dtype=float)
-    all_dst = np.round(tform(all_src)).astype(int)
+    det = dg1.cross(dg2)
+
+    # Basis vectors for +1 step along axis
+    step_x = (dw1 * dg2.y - dw2 * dg1.y) * (1 / det)
+    step_y = (dw2 * dg1.x - dw1 * dg2.x) * (1 / det)
+
+    # World coordinate of grid (0, 0)
+    origin = w0 - (step_x * g0.x + step_y * g0.y)
 
     return {
-        node: (int(x), int(y))
-        for node, (x, y) in zip(nodes, all_dst)
+        node: origin + step_x * vec.x + step_y * vec.y
+        for node, vec in grid_coords.items()
     }
-
 
 
 
@@ -106,13 +130,13 @@ def main(input_file, is_test):
             g.add_edge(u, v)
     
     known_coords = {
-        '1': (47, 30),
-        '2': (29, 59),
-        '3': (56, 35),
+        '1': Vec2D(47, 30),
+        '2': Vec2D(29, 59),
+        '3': Vec2D(56, 35),
     } if not is_test else {
-        '1': (11, 20),
-        '2': (10,22),
-        '3': (12,20),
+        '1': Vec2D(11, 20),
+        '2': Vec2D(10,22),
+        '3': Vec2D(12,20),
     }
     
     calculated_coords = transform(g.build_grid_coords(), known_coords)
