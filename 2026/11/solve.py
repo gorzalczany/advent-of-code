@@ -34,23 +34,11 @@ class InclusiveRange:
     def __contains__(self, item: int) -> bool:
         return self._start <= item <= self._end
 
-    def __iter__(self):
-        return iter(range(int(self._start), int(self._end) + 1))
-
     def __repr__(self) -> str:
         return f"InclusiveRange({self.start}, {self.end})"
 
     def __str__(self) -> str:
         return "[]" if self.is_empty() else f"[{self.start}, {self.end}]"
-
-    def is_intersecting(self, other):
-        return not (self.end + 1 < other.start or other.end + 1 < self.start)
-    
-    def merge(self, other):
-        if self.end + 1 >= other.start:
-            self._end = max(self.end, other.end)
-            return None
-        return other
 
 
 def mergedOverlappingRanges(ranges: list[InclusiveRange]) -> list[InclusiveRange]:
@@ -59,12 +47,18 @@ def mergedOverlappingRanges(ranges: list[InclusiveRange]) -> list[InclusiveRange
 
     ranges.sort(key=lambda r: r.start)
     merged = [ranges[0]]
-
+    
+    def merge(a, b):
+        assert(a.start <= b.start)
+        if a.end +1 >= b.start:
+            a._end = max(a.end, b.end)
+            return None
+        else:
+            merged.append(b)
+            
     for current in ranges[1:]:
         last = merged[-1]
-        remaining = last.merge(current)
-        if remaining:
-            merged.append(remaining)
+        merge(last, current)
 
     return merged
 
