@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 """AOC 9th day."""
 import sys
-from queue import Queue
 
 # use (row, col) coordinates
 steps = {
@@ -9,17 +8,6 @@ steps = {
   "←": (0, -1),
   "→": (0, 1),
   "↓": (1, 0)
-}
-
-tiles = { # alternative symbol just for visualization 
-  "|": "║",
-  "-": "═",
-  "L": "╚",
-  "J": "╝",
-  "7": "╗",
-  "F": "╔",
-  ".": " ",
-  "S": "S"
 }
 
 connections = {
@@ -38,67 +26,11 @@ connections = {
       },
 }
 
-def print2D(array2D, alternate = False):
-    for row in array2D:
-        row_string = ''.join(str(tile) for tile in row)
-        if alternate:
-            for key, value in tiles.items():
-                row_string = row_string.replace(key, value)
-        print(row_string)
-
-def findNextPointsCoords(origin_coord, origin_tile):
-  """ function returns coordinates of possible moves from provided tile
-      pass (row, col) tuple and tile symbol
-  """
-  availableDirections = connections[origin_tile]
-  nextPoints = []
-  for direction in availableDirections.keys():
-      step = steps[direction]
-      nextPoint = (origin_coord[0] + step[0],  origin_coord[1] + step[1])
-      nextPoints.append(nextPoint)
-  return nextPoints
-
-def deduce_point(point, array2D):
-    open_directions = {
-        "↑": ["|", "7", "F", "."],
-        "←": ["-", "L", "F", "."],
-        "→": ["-", "J", "7", "."], 
-        "↓": ["|", "L", "J", "."]
-    }
-    aplicableSteps = []
-    for direction, step in steps.items():
-        try:
-            nr, nc = point[0] + step[0], point[1] + step[1]
-            if nr < 0 or nc < 0:
-                continue
-            toCheck = array2D[nr][nc]
-            if toCheck in open_directions[direction]:
-                aplicableSteps.append(((direction, step), toCheck))
-        except IndexError:
-            continue
-    replacement = None
-    if len(aplicableSteps) == 4 and len(list(filter(lambda x: x[1] == ".", aplicableSteps))) == 2:
-        aplicableSteps = list(filter(lambda x: x[1] != ".", aplicableSteps))
-    if len(aplicableSteps) == 3 and len(list(filter(lambda x: x[1] == ".", aplicableSteps))) == 1:
-        aplicableSteps = list(filter(lambda x: x[1] != ".", aplicableSteps))
-    if len(aplicableSteps) == 2:
-        directions = list(map(lambda x: x[0][0], aplicableSteps))
-        if "←" in directions and "→" in directions:
-            replacement = "-"
-        if "↑" in directions and "↓" in directions:
-            replacement = "|"
-        if "↑" in directions and "→" in directions:
-            replacement = "L"
-        if "←" in directions and "↑" in directions:
-            replacement = "J"
-        if "←" in directions and "↓" in directions:
-            replacement = "7"
-        if "→" in directions and "↓" in directions:
-            replacement = "F"
-
-    return replacement
-        
-        
+def tile_for_directions(directions):
+    # return tile if matching directions. Eg L for [↑, →]
+    return next(tile for tile, dirs in connections.items()
+                if set(dirs) == set(directions))
+ 
 def get_cost(array2D):
     costs = { 
         "|": 2,
@@ -110,7 +42,6 @@ def get_cost(array2D):
         ".": 0,
         "#": 0
     }
-    
     
     total_cost = 0
     for iy, row in enumerate(array2D):
@@ -125,6 +56,32 @@ def pt2(array2D):
     pass
             
 def pt1(array2D):
+    def deduce_point(point, array2D):
+        """`point` is a (row, col) tuple; returns deduced symbol, or None if can't be done"""
+        H, W = len(array2D), len(array2D[0])
+        known_directions = []      # adjacent is a known trace that we can connect to
+        possible_directions = []   # adjacent is "."
+
+        for direction, (dr, dc) in steps.items():
+            nr, nc = point[0] + dr, point[1] + dc
+            if not (0 <= nr < H and 0 <= nc < W):
+                continue
+
+            adjacent = array2D[nr][nc]
+            if adjacent == ".":
+                possible_directions.append(direction)
+            elif adjacent in connections["."][direction]:
+                known_directions.append(direction)
+
+        if len(known_directions) == 2:
+            directions = known_directions
+        elif len(known_directions) + len(possible_directions) == 2:
+            directions = known_directions + possible_directions
+        else:
+            return None
+
+        return tile_for_directions(directions)
+
     found_replacement = True
     while found_replacement:
         found_replacement = False
@@ -146,10 +103,9 @@ def main(input_file):
         for value in row:
                 array2D[idx].append(value)
     input_file.close()
-    # print2D(array2D)
-    pt1(array2D)
-    print2D(array2D)
-    pt2(array2D)
+
+    pt1(array2D) 
+    pt2(array2D) #array2D already modified with shapes deduced in pt1
 
 
                 
