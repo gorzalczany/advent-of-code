@@ -53,27 +53,22 @@ def get_cost(array2D):
             total_cost += cost
     return total_cost
 
-def is_compatible(current, nxt, direction, array2D):
-    nxt = array2D[nxt[0]][nxt[1]]
-    if nxt == ".": return True
-    current = array2D[current[0]][current[1]]
-    return nxt in connections[current][direction]
+def can_connect(tile, neighbour, direction):
+    return neighbour == "." or neighbour in connections[tile][direction]
 
-def get_adjacency_map(array2D):
-    H, W = len(array2D), len(array2D[0])
-    adjacency_map = defaultdict(list)
-    for iy, row in enumerate(array2D):
-        for ix, tile in enumerate(row):
-            for d, (dr, dc) in steps.items():
-                if d not in connections[tile]:
+def build_adjacency(array2D):
+    height, width = len(array2D), len(array2D[0])
+    adjacency = defaultdict(list)
+    for row, cells in enumerate(array2D):
+        for col, tile in enumerate(cells):
+            for direction in connections[tile]:
+                dr, dc = steps[direction]
+                nr, nc = row + dr, col + dc
+                if not (0 <= nr < height and 0 <= nc < width):
                     continue
-                ny, nx = iy + dr, ix + dc
-                if not (0 <= ny < H and 0 <= nx < W):
-                    continue
-                if not is_compatible((iy, ix), (ny, nx), d, array2D):
-                    continue
-                adjacency_map[(iy, ix)].append((ny, nx))
-    return adjacency_map
+                if can_connect(tile, array2D[nr][nc], direction):
+                    adjacency[(row, col)].append((nr, nc))
+    return adjacency
 
 def direction_between(a, b):
     """Arrow describing the move from coordinate a to coordinate b."""
@@ -195,7 +190,7 @@ def render_loop(loop, array2D):
     return array2D
 
 def pt2(array2D):
-    adjacency_map = get_adjacency_map(array2D)
+    adjacency_map = build_adjacency(array2D)
     cells = {(iy, ix): tile for iy, row in enumerate(array2D)
              for ix, tile in enumerate(row) if tile != "#"}
 
