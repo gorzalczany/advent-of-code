@@ -80,7 +80,7 @@ def deduce_loop(adjacency_map, cells):
     state = {}
     chosen = defaultdict(set)
     rejected = defaultdict(int)
-    # union-find over disjoined subpaths
+    # union-find over disjoint subpaths built so far
     parent = {v: v for v in cells}
     size = {v: 1 for v in cells}
     # endpoints of subpath represented by root
@@ -249,7 +249,7 @@ def main(input_file):
                 array2D[idx].append(value)
     input_file.close()
 
-    # pt1(array2D) 
+    pt1(array2D) 
     pt2(array2D) #array2D already modified with shapes deduced in pt1
 
 
