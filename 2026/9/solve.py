@@ -249,7 +249,7 @@ def main(input_file):
                 array2D[idx].append(value)
     input_file.close()
 
-    pt1(array2D) 
+    # pt1(array2D) 
     pt2(array2D) #array2D already modified with shapes deduced in pt1
 
 
