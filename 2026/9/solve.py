@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """AOC 9th day."""
 import sys
+from collections import defaultdict
 
 # use (row, col) coordinates
 steps = {
@@ -52,8 +53,157 @@ def get_cost(array2D):
             total_cost += cost
     return total_cost
 
+def is_compatible(current, nxt, direction, array2D):
+    nxt = array2D[nxt[0]][nxt[1]]
+    if nxt == ".": return True
+    current = array2D[current[0]][current[1]]
+    return nxt in connections[current][direction]
+
+def get_adjacency_map(array2D):
+    H, W = len(array2D), len(array2D[0])
+    adjacency_map = defaultdict(list)
+    for iy, row in enumerate(array2D):
+        for ix, tile in enumerate(row):
+            for d, (dr, dc) in steps.items():
+                if d not in connections[tile]:
+                    continue
+                ny, nx = iy + dr, ix + dc
+                if not (0 <= ny < H and 0 <= nx < W):
+                    continue
+                if not is_compatible((iy, ix), (ny, nx), d, array2D):
+                    continue
+                adjacency_map[(iy, ix)].append((ny, nx))
+    return adjacency_map
+
+def direction_between(a, b):
+    """Arrow describing the move from coordinate a to coordinate b."""
+    vr, vc = (b[0] - a[0], b[1] - a[1])
+    return next(d for d, (dr, dc) in steps.items() if (dr, dc) == (vr, vc))
+
+def deduce_loop(adjacency_map, cells):
+    count = len(cells)
+    state = {}
+    chosen = defaultdict(set)
+    rejected = defaultdict(int)
+    # union-find over disjoined subpaths
+    parent = {v: v for v in cells}
+    size = {v: 1 for v in cells}
+    # endpoints of subpath represented by root
+    ends = {v: (v, v) for v in cells}  
+    
+    # queue of cells to (re)examine (with dedup)
+    pending = set(cells)
+
+    def key(p, q):
+        return (p, q) if p < q else (q, p)
+
+    def root_of(cell):
+        # path halving
+        while parent[cell] != cell:
+            parent[cell] = parent[parent[cell]]
+            cell = parent[cell]
+        return cell
+
+    def far_side(v, root):
+        a, b = ends[root]
+        assert v == a or v == b
+        return b if v == a else a
+
+    def enqueue(v):
+        pending.add(v)
+
+    def mark_on(p, q):
+        "mark that pair of nodes as a part of a loop"
+        if key(p, q) in state:
+            assert state[key(p, q)] == True
+            return
+        state[key(p, q)] = True
+        chosen[p].add(q); chosen[q].add(p)
+        enqueue(p); enqueue(q)
+
+        rp, rq = root_of(p), root_of(q)
+        if rp == rq:
+            assert size[rp] == count
+            return
+        a, b = far_side(p, rp), far_side(q, rq)
+        if size[rp] < size[rq]: # union by size
+            rp, rq = rq, rp
+        parent[rq] = rp
+        size[rp] += size[rq]
+        ends[rp] = (a, b)
+        if size[rp] == count:
+            assert b in adjacency_map[a]
+            mark_on(a, b)
+        elif b in adjacency_map[a] and key(a, b) not in state:
+            mark_off(a, b)
+
+    def mark_off(p, q):
+        """marks connection between p and q as not a part of the loop"""
+        if key(p, q) in state:
+            assert state[key(p, q)] != True
+            return
+        state[key(p, q)] = False
+        rejected[p] += 1; rejected[q] += 1
+        enqueue(p); enqueue(q)
+
+    # mark already determined tiles as a part of the loop
+    for v, tile in cells.items():
+        if tile == ".":
+            continue
+        for u in adjacency_map.get(v, ()):
+            mark_on(v, u)
+
+    while pending:
+        v = pending.pop()
+        edges = adjacency_map.get(v, ())
+        live = len(edges) - rejected[v] # marked ON + undecided
+        if len(chosen[v]) > 2 or live < 2:
+            return None
+        if len(chosen[v]) == 2:
+            # already have 2 edges marked as on
+            # mark remaining as off
+            decide = mark_off
+        elif live == 2:
+            # only two live edges,
+            # mark them as part of loop
+            decide = mark_on
+        else:
+            continue
+        for u in edges:
+            if key(v, u) not in state:
+                decide(v, u)
+
+    assert all(len(chosen[v]) == 2 for v in cells)
+    start = next(iter(cells))
+    loop, prev, cur = [start], None, start
+    while True:
+        nxt = next(u for u in chosen[cur] if u != prev)
+        if nxt == start:
+            break
+        loop.append(nxt)
+        prev, cur = cur, nxt
+    assert len(loop) == count
+    return loop
+
+def render_loop(loop, array2D):
+    """ 'prints' on the mainboard traces between prev and next based on deduced loop """
+    array2D = [list(row) for row in array2D]
+    for i, cur in enumerate(loop):
+        opens = [direction_between(cur, loop[i - 1]),
+                 direction_between(cur, loop[(i + 1) % len(loop)])]
+        array2D[cur[0]][cur[1]] = tile_for_directions(opens)
+    return array2D
+
 def pt2(array2D):
-    pass
+    adjacency_map = get_adjacency_map(array2D)
+    cells = {(iy, ix): tile for iy, row in enumerate(array2D)
+             for ix, tile in enumerate(row) if tile != "#"}
+
+    loop = deduce_loop(adjacency_map, cells)
+
+    mainboard = render_loop(loop, array2D)
+
+    print(get_cost(mainboard))
             
 def pt1(array2D):
     def deduce_point(point, array2D):
